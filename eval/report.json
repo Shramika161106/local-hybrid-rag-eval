@@ -1,0 +1,103 @@
+{
+  "summary": {
+    "source": "CSE(AIML)_NEP_SEM V-VI.pdf",
+    "total_chunks": 467,
+    "num_queries": 4,
+    "top_k": 4,
+    "recall_at_k": 1.0,
+    "mrr_at_k": 0.625,
+    "citation_rate": 1.0,
+    "keyword_pass_rate": 1.0,
+    "avg_latency_ms": 121.0
+  },
+  "results": [
+    {
+      "id": "q1",
+      "query": "Program structure and credits for Semester V and VI",
+      "backend": "fallback",
+      "latency_ms": 128.5,
+      "citation_count": 4,
+      "retrieved_pages": [
+        8,
+        6,
+        2,
+        4
+      ],
+      "page_hit": true,
+      "rr": 1.0,
+      "keyword_coverage": 1.0,
+      "top_citation": {
+        "source": "CSE(AIML)_NEP_SEM V-VI.pdf",
+        "page": 8,
+        "chunk_id": "p8_c0",
+        "rrf_score": 0.032
+      }
+    },
+    {
+      "id": "q2",
+      "query": "Core courses and elective courses overview",
+      "backend": "fallback",
+      "latency_ms": 266.7,
+      "citation_count": 4,
+      "retrieved_pages": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "page_hit": true,
+      "rr": 1.0,
+      "keyword_coverage": 1.0,
+      "top_citation": {
+        "source": "CSE(AIML)_NEP_SEM V-VI.pdf",
+        "page": 3,
+        "chunk_id": "p3_c1",
+        "rrf_score": 0.03252
+      }
+    },
+    {
+      "id": "q3",
+      "query": "Evaluation scheme IA test practical and oral exam marks",
+      "backend": "fallback",
+      "latency_ms": 43.9,
+      "citation_count": 4,
+      "retrieved_pages": [
+        102,
+        73,
+        42,
+        91
+      ],
+      "page_hit": true,
+      "rr": 0.25,
+      "keyword_coverage": 1.0,
+      "top_citation": {
+        "source": "CSE(AIML)_NEP_SEM V-VI.pdf",
+        "page": 102,
+        "chunk_id": "p102_c1",
+        "rrf_score": 0.03202
+      }
+    },
+    {
+      "id": "q4",
+      "query": "Machine learning and optimization syllabus topics",
+      "backend": "fallback",
+      "latency_ms": 44.7,
+      "citation_count": 4,
+      "retrieved_pages": [
+        62,
+        62,
+        64,
+        81
+      ],
+      "page_hit": true,
+      "rr": 0.25,
+      "keyword_coverage": 1.0,
+      "top_citation": {
+        "source": "CSE(AIML)_NEP_SEM V-VI.pdf",
+        "page": 62,
+        "chunk_id": "p62_c2",
+        "rrf_score": 0.032
+      }
+    }
+  ]
+}

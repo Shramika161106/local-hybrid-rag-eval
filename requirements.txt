@@ -1,0 +1,9 @@
+llama-cpp-python
+huggingface-hub
+pymupdf
+chromadb
+rank-bm25
+sentence-transformers
+fastapi
+uvicorn
+pydantic

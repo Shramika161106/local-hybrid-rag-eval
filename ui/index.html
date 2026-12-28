@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Hybrid RAG — CSE(AIML) NEP Sem V–VI</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Segoe UI, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badge {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+    }
+    .badge.ok { border-color: var(--ok); color: var(--ok); }
+    .badge.warn { border-color: var(--warn); color: var(--warn); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 84px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      resize: vertical;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    label { font-size: 0.9rem; color: var(--muted); }
+    input[type="number"] {
+      width: 72px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      line-height: 1.45;
+      margin: 8px 0 0;
+    }
+    .cite {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      font-size: 0.88rem;
+    }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Local Hybrid RAG Explorer</h1>
+        <div class="sub">Syllabus: CSE(AIML)_NEP_SEM V-VI.pdf &bull; BM25 + ChromaDB + RRF</div>
+      </div>
+      <div id="healthBadge" class="badge warn">Checking /health...</div>
+    </header>
+
+    <section class="card">
+      <textarea id="queryInput" placeholder="Ask about Semester V & VI credits, core courses, electives, IA marks...">Core subjects in Semester V and VI</textarea>
+      <div class="row">
+        <label for="topK">top_k</label>
+        <input id="topK" type="number" min="1" max="10" value="4" />
+        <button id="askBtn" type="button">Ask</button>
+        <button id="refreshHealthBtn" type="button" class="secondary">Refresh Health</button>
+      </div>
+      <div id="statusLine" class="meta"></div>
+    </section>
+
+    <section class="card">
+      <strong>Answer</strong>
+      <pre id="answerBox">No query run yet.</pre>
+    </section>
+
+    <section class="card">
+      <strong>Citations</strong>
+      <div id="citationsBox" class="meta">No citations yet.</div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8000";
+
+    async function loadHealth() {
+      const badge = document.getElementById("healthBadge");
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        const data = await res.json();
+        badge.textContent = `${data.status.toUpperCase()} | ${data.backend} | ${data.indexed_chunks} chunks`;
+        badge.className = "badge ok";
+      } catch (err) {
+        badge.textContent = "API OFFLINE";
+        badge.className = "badge warn";
+      }
+    }
+
+    async function runAsk() {
+      const query = document.getElementById("queryInput").value.trim();
+      const top_k = Number(document.getElementById("topK").value || 4);
+      const statusLine = document.getElementById("statusLine");
+      const answerBox = document.getElementById("answerBox");
+      const citationsBox = document.getElementById("citationsBox");
+
+      if (!query) return;
+      statusLine.textContent = "Querying /ask...";
+
+      try {
+        const res = await fetch(`${API_BASE}/ask`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, top_k }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        answerBox.textContent = data.answer || "";
+        statusLine.textContent = `backend: ${data.backend} | ${data.llm_status || ""}`;
+
+        const cites = data.citations || [];
+        if (!cites.length) {
+          citationsBox.innerHTML = `<div class="meta">No citations returned.</div>`;
+        } else {
+          citationsBox.innerHTML = cites.map((c, i) => `
+            <div class="cite">
+              <strong>#${i + 1}</strong> ${c.source} &mdash; page <strong>${c.page}</strong>
+              (chunk: <code>${c.chunk_id}</code>, rrf_score: <code>${c.rrf_score}</code>)
+            </div>
+          `).join("");
+        }
+      } catch (err) {
+        answerBox.textContent = `Error: ${err.message}`;
+        statusLine.textContent = "Request failed";
+      }
+    }
+
+    document.getElementById("askBtn").addEventListener("click", runAsk);
+    document.getElementById("refreshHealthBtn").addEventListener("click", loadHealth);
+    loadHealth();
+  </script>
+</body>
+</html>
