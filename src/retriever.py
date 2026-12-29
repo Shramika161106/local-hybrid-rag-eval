@@ -1,12 +1,22 @@
 import json
 import re
 from pathlib import Path
-import chromadb
-from rank_bm25 import BM25Okapi
-from sentence_transformers import SentenceTransformer
 
-CHROMA_DIR = Path(".chroma")
-BM25_PATH = Path("data/bm25_chunks.jsonl")
+try:
+    import chromadb  # type: ignore
+except ImportError:
+    chromadb = None
+
+from rank_bm25 import BM25Okapi
+
+try:
+    from sentence_transformers import SentenceTransformer  # type: ignore
+except ImportError:
+    SentenceTransformer = None
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+CHROMA_DIR = BASE_DIR / ".chroma"
+BM25_PATH = BASE_DIR / "data/bm25_chunks.jsonl"
 COLLECTION_NAME = "rag_docs"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 
@@ -30,9 +40,20 @@ class HybridRetriever:
         corpus_tokens = [tokenize(c["text"]) for c in self.chunks]
         self.bm25 = BM25Okapi(corpus_tokens)
 
-        self.embedder = SentenceTransformer(embed_model)
-        client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-        self.collection = client.get_collection(COLLECTION_NAME)
+        self.embedder = None
+        self.collection = None
+        self.vector_enabled = False
+
+        if SentenceTransformer is not None and chromadb is not None and CHROMA_DIR.exists():
+            try:
+                self.embedder = SentenceTransformer(embed_model)
+                client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+                self.collection = client.get_collection(COLLECTION_NAME)
+                self.vector_enabled = True
+            except Exception:
+                self.embedder = None
+                self.collection = None
+                self.vector_enabled = False
 
     def search(
         self,
@@ -53,25 +74,25 @@ class HybridRetriever:
             eligible_indices, key=lambda i: bm25_scores[i], reverse=True
         )[:candidates]
 
-        # 2. Dense vector ranking
-        q_emb = self.embedder.encode([query], normalize_embeddings=True).tolist()
-        where_clause = {"source": source_filter} if source_filter else None
-        vec_res = self.collection.query(
-            query_embeddings=q_emb,
-            n_results=candidates,
-            where=where_clause,
-        )
-        vec_ids = vec_res["ids"][0] if vec_res["ids"] else []
-
-        # 3. Reciprocal Rank Fusion
         scores: dict[str, float] = {}
         for rank, idx in enumerate(bm25_top_idx, start=1):
             cid = self.chunks[idx]["id"]
             scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + rank)
 
-        for rank, cid in enumerate(vec_ids, start=1):
-            if cid in self.id_to_chunk:
-                scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + rank)
+        # 2. Dense vector ranking (only when embeddings + Chroma collection are available)
+        if self.vector_enabled and self.embedder is not None and self.collection is not None:
+            q_emb = self.embedder.encode([query], normalize_embeddings=True).tolist()
+            where_clause = {"source": source_filter} if source_filter else None
+            vec_res = self.collection.query(
+                query_embeddings=q_emb,
+                n_results=candidates,
+                where=where_clause,
+            )
+            vec_ids = vec_res["ids"][0] if vec_res.get("ids") else []
+
+            for rank, cid in enumerate(vec_ids, start=1):
+                if cid in self.id_to_chunk:
+                    scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + rank)
 
         ranked_ids = sorted(scores.keys(), key=lambda cid: scores[cid], reverse=True)[:top_k]
         results = []
